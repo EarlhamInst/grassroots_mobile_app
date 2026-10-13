@@ -110,8 +110,12 @@ class _NewObservationPageState extends State<NewObservationPage> {
       } catch (_) {}
     }
 
+    if (plotNumber == null) {
+      return;
+    }
+
     var result = await ApiRequests.retrieveLastestPhoto(
-        studyID ?? 'defaultFolder', plotNumber ?? 0);
+        studyID ?? 'defaultFolder', plotNumber!);
 
     if (result['status'] == 'success') {
       if (mounted) {
@@ -238,6 +242,9 @@ class _NewObservationPageState extends State<NewObservationPage> {
       } catch (e) {
         print('Error during upload or saving photo locally: $e');
         if (mounted) {
+          setState(() {
+            _isUploading = false; // End of upload
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Error during upload or saving photo')),
           );
@@ -334,11 +341,9 @@ class _NewObservationPageState extends State<NewObservationPage> {
     int? currentIndex = plotNumber;
 
     if (currentIndex != null) {
-      /*
-       * The study indices start from 1 and arrays count from 0
-       * so we need to decrement the index that we're looking for
-       */
-      int res = _BinarySearchPlots(plots, plots[currentIndex - 1]);
+      /* Find the position of the current plot by its study index */
+      int res = plots.indexWhere(
+          (plot) => _getFirstRow(plot)?['study_index'] == currentIndex);
 
       /* Have we found the element? */
       if (res != -1) {
@@ -350,9 +355,13 @@ class _NewObservationPageState extends State<NewObservationPage> {
         bool loopFlag = (res >= 0) && (res < plots.length);
 
         while (loopFlag) {
-          var otherRow = plots[res];
+          var otherRow = _getFirstRow(plots[res]);
 
-          if (!(otherRow.containsKey('discard') && otherRow['discard'])) {
+          /* Skip plots without rows and discarded/blank rows, as the plot
+           * list on the study page does */
+          if ((otherRow != null) &&
+              !(otherRow.containsKey('discard') ||
+                  otherRow.containsKey('blank'))) {
             otherPlotDetails = plots[res];
             otherPlotId = otherRow['_id']['\$oid'];
 
@@ -375,9 +384,6 @@ class _NewObservationPageState extends State<NewObservationPage> {
             milliseconds: 300)); // Small delay to avoid rapid navigation
 
         if (!mounted) {
-          setState(() {
-            isNavigating = false; // Reset the navigation flag
-          });
           return;
         }
 
@@ -417,29 +423,20 @@ class _NewObservationPageState extends State<NewObservationPage> {
     }
   }
 
-  int _ComparePlots(dynamic plotA, dynamic plotB) {
-    int aIndex = plotA['rows']?[0]['study_index'] as int? ?? 0;
-    int bIndex = plotB['rows']?[0]['study_index'] as int? ?? 0;
-    return (aIndex - bIndex);
+  Map<String, dynamic>? _getFirstRow(dynamic plot) {
+    var rows = plot['rows'];
+
+    if ((rows is List) && rows.isNotEmpty) {
+      return rows[0];
+    }
+
+    return null;
   }
 
-  int _BinarySearchPlots(list, element) {
-    int start = 0;
-    int end = list.length - 1;
-    while (start <= end) {
-      int mid = ((start + end) * 0.50).floor();
-
-      int res = _ComparePlots(list[mid], element);
-
-      if (res == 0) {
-        return mid;
-      } else if (res < 0) {
-        start = mid + 1;
-      } else {
-        end = mid - 1;
-      }
-    }
-    return -1;
+  int _ComparePlots(dynamic plotA, dynamic plotB) {
+    int aIndex = _getFirstRow(plotA)?['study_index'] as int? ?? 0;
+    int bIndex = _getFirstRow(plotB)?['study_index'] as int? ?? 0;
+    return (aIndex - bIndex);
   }
 
 ////////////////////////////////////////////////////////////////////
@@ -711,7 +708,18 @@ class _NewObservationPageState extends State<NewObservationPage> {
       print('Study ID: $studyID');
 
       final String? studyId = studyID;
-      if ((trait != null) && (studyId != null)) {
+      if (trait == null) {
+        WidgetUtil.ShowSnackBar(context, "Please select a trait", false);
+        return;
+      }
+
+      if (studyId == null) {
+        WidgetUtil.ShowSnackBar(
+            context, "Unable to determine the study for this observation", false);
+        return;
+      }
+
+      {
         Observation obs = Observation(
             plotId: plotID,
             studyId: studyId,
@@ -735,12 +743,21 @@ class _NewObservationPageState extends State<NewObservationPage> {
 
           case 0:
             print('Submission failed');
-            message = "Failed to submit observation";
+            message =
+                "Failed to submit observation, it has been saved and will be retried later";
             submissionSuccessful = false;
             successFlag = false;
             break;
 
           case -1:
+            print('Submission error');
+            message =
+                "Could not reach the server, the observation has been saved and will be submitted when online";
+            submissionSuccessful = false;
+            successFlag = false;
+            break;
+
+          case -2:
             print('NOT ALLOWED');
             message = "Submission not allowed for this study";
             submissionSuccessful = false;
@@ -748,7 +765,7 @@ class _NewObservationPageState extends State<NewObservationPage> {
             break;
         }
 
-        if (message != null) {
+        if ((message != null) && mounted) {
           WidgetUtil.ShowSnackBar(context, message, successFlag);
         }
       }
@@ -759,7 +776,7 @@ class _NewObservationPageState extends State<NewObservationPage> {
         'submissionSuccessful': submissionSuccessful,
       });
 
-      if (submissionSuccessful) {
+      if (submissionSuccessful && mounted) {
         _clearForm(); // Clears the form after saving and returning data
       }
     }

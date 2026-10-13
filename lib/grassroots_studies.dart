@@ -401,7 +401,7 @@ class GrassrootsPageState extends State<GrassrootsStudies> {
           String cacheClearRequestJson =
           backendRequests.clearCacheRequest(studyId);
           await GrassrootsRequest.sendRequest(
-              cacheClearRequestJson, 'queen_bee_backend');
+              cacheClearRequestJson, 'queen_bee');
           print('Cache cleared successfully');
 
           var studyDetails = await backendRequests.fetchSingleStudy(studyId);
@@ -437,7 +437,8 @@ class GrassrootsPageState extends State<GrassrootsStudies> {
 
       selectedPlot = plots.firstWhere(
             (plot) =>
-        plot['rows'] != null &&
+        plot['rows'] is List &&
+            plot['rows'].isNotEmpty &&
             plot['rows'][0]['_id'] != null &&
             plot['rows'][0]['_id']['\$oid'] == selectedPlotId,
         orElse: () => null,
@@ -794,6 +795,7 @@ class GrassrootsPageState extends State<GrassrootsStudies> {
                     onSelected: (String? plotEntry) async {
                       setState(() {
                         selectedPlotId = plotEntry;
+                        _selected_plot_accession = null;
                         int index = plotIDs.indexOf(plotEntry!);
                         if (index != -1) {
                           selectedPlotDisplayValue =
@@ -809,7 +811,8 @@ class GrassrootsPageState extends State<GrassrootsStudies> {
                           // Find the plot that matches the selectedPlotId
                           selectedPlot = plots?.firstWhere(
                                 (plot) =>
-                            plot['rows'] != null &&
+                            plot['rows'] is List &&
+                                plot['rows'].isNotEmpty &&
                                 plot['rows'][0]['_id']['\$oid'] ==
                                     selectedPlotId,
                             orElse: () => null,

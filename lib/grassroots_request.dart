@@ -56,8 +56,8 @@ class GrassrootsRequest {
       'Cookie': 'mod_auth_openidc_session=$cookie'
     };
 
-    // If the server key is for the queen_bee_backend, add the Authorization header
-    if (serverKey == 'queen_bee_backend') {
+    // If the server key is for the queen_bee backend, add the Authorization header
+    if (serverKey == 'queen_bee') {
       String basicAuth =
           'Basic ${base64Encode(utf8.encode('$_username:$_password'))}';
       headers['Authorization'] = basicAuth;
