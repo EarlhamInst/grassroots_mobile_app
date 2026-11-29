@@ -234,7 +234,11 @@ class _NewObservationPageState extends State<NewObservationPage> {
         }
 
         // Display feedback message
-        String message = uploadSuccess ? 'Upload successful' : 'Upload failed';
+        String message = uploadSuccess
+            ? 'Upload successful'
+            : (ApiRequests.lastWriteError != null
+                ? 'Upload failed: ${ApiRequests.lastWriteError}'
+                : 'Upload failed');
         if (mounted) {
           ScaffoldMessenger.of(context)
               .showSnackBar(SnackBar(content: Text(message)));
@@ -563,7 +567,9 @@ class _NewObservationPageState extends State<NewObservationPage> {
                   } else {
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Failed to update limits')),
+                        SnackBar(content: Text(ApiRequests.lastWriteError != null
+                            ? 'Failed to update limits: ${ApiRequests.lastWriteError}'
+                            : 'Failed to update limits')),
                       );
                     }
                   }

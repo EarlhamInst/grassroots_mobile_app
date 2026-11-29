@@ -9,6 +9,39 @@ import 'package:intl/intl.dart';
 class ApiRequests {
   static String latest_error = "";
 
+  /* Why the last photo upload or limits update failed, if the server said why; else null */
+  static String? lastWriteError;
+
+
+  /* Headers for requests that change data on the photo receiver: the server refuses them
+   * without a valid API key (see GrassrootsConfig.GetPhotoReceiverApiKey). X-Api-Key is used
+   * rather than Authorization because Apache mod_wsgi passes it on to Django by default. */
+  static Map <String, String> _photoReceiverWriteHeaders () {
+    final String? key = GrassrootsConfig.GetPhotoReceiverApiKey ();
+
+    if (key == null) {
+      print ("No photo receiver API key is set, so the server will refuse uploads. "
+             "Build with --dart-define=PHOTO_RECEIVER_API_KEY=<key>");
+      return {};
+    }
+
+    return {'X-Api-Key': key};
+  }
+
+
+  static void _recordWriteResult (int statusCode) {
+    if ((statusCode == 401) || (statusCode == 403)) {
+      lastWriteError = (GrassrootsConfig.GetPhotoReceiverApiKey () == null)
+        ? "this version of the app has no photo upload key"
+        : "the server did not accept this app's photo upload key";
+      print ("Photo receiver refused the request ($statusCode): $lastWriteError");
+    } else if (statusCode == 400) {
+      lastWriteError = "the server rejected the data";
+    } else if (statusCode >= 300) {
+      lastWriteError = "server error $statusCode";
+    }
+  }
+
 
   static Uri? GetPhotoReceiverEndpoint (final String url) {
     Uri? uri;
@@ -30,6 +63,7 @@ class ApiRequests {
 
   static Future<bool> uploadImageDate (File image, String studyID, int plotNumber) async {
     bool successFlag = false;
+    lastWriteError = null;
 
     try {
       Uri? uri = GetPhotoReceiverEndpoint ("upload/");
@@ -40,6 +74,7 @@ class ApiRequests {
         String newFileName = 'photo_plot_${plotNumber.toString()}_$date.jpg';
 
         var request = http.MultipartRequest('POST', uri);
+        request.headers.addAll (_photoReceiverWriteHeaders ());
         request.files.add(await http.MultipartFile.fromPath(
           'image',
           image.path,
@@ -52,6 +87,9 @@ class ApiRequests {
         var response = await request.send();
 
         successFlag = response.statusCode == 201; // Return true if status code is 201
+        if (!successFlag) {
+          _recordWriteResult (response.statusCode);
+        }
       }
     } catch (e) {
       // Return false in case of an error
@@ -161,6 +199,7 @@ class ApiRequests {
 
   static Future<bool> updateLimits(String studyID, int newMin, int newMax, String traitKey) async {
     bool successFlag = false;
+    lastWriteError = null;
     String subfolder = studyID;
     Uri? uri = GetPhotoReceiverEndpoint ("update_limits/$subfolder/");
 
@@ -168,7 +207,7 @@ class ApiRequests {
       try {
         final response = await http.post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: {'Content-Type': 'application/json', ..._photoReceiverWriteHeaders ()},
           body: jsonEncode({
             traitKey: {'min': newMin, 'max': newMax}
           }),
@@ -179,6 +218,9 @@ class ApiRequests {
         print('Response Body: ${response.body}');
 
         successFlag = response.statusCode == 200;
+        if (!successFlag) {
+          _recordWriteResult (response.statusCode);
+        }
       } catch (e) {
         print('Error updating limits: $e');
       }

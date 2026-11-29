@@ -1,0 +1,8 @@
+# Local app configuration; may contain the photo receiver API key
+assets/cfg/custom_config.json
+
+# Flutter/Dart build output
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
