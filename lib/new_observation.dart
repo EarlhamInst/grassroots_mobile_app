@@ -213,7 +213,8 @@ void _handleUpload() async {
       }
 
       // Display feedback message
-      String message = uploadSuccess ? 'Upload successful' : 'Upload failed';
+      String message = uploadSuccess ? 'Upload successful'
+          : (ApiRequests.last_write_error != null ? 'Upload failed: ${ApiRequests.last_write_error}' : 'Upload failed');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (e) {
       print('Error during upload or saving photo locally: $e');
@@ -580,7 +581,9 @@ void _handleUpload() async {
                     );
                   } else {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Failed to update limits')),
+                      SnackBar(content: Text(ApiRequests.last_write_error != null
+                          ? 'Failed to update limits: ${ApiRequests.last_write_error}'
+                          : 'Failed to update limits')),
                     );
                   }
                 } else {

@@ -76,6 +76,30 @@ class GrassrootsConfig {
     return _GetBackendURL ("photo_receiver");
   }
 
+
+  /* The API key the server needs before it accepts photo uploads and plot limit updates
+   * (its PHOTO_RECEIVER_API_KEYS setting). Keep it out of git: either set it when building,
+   *
+   *   flutter build apk --dart-define=PHOTO_RECEIVER_API_KEY=<key>
+   *
+   * or put "photo_receiver_api_key": "<key>" in assets/cfg/custom_config.json, which is
+   * git-ignored. The build-time value takes priority. Never add it to config.json.
+   */
+  static const String _BUILD_PHOTO_RECEIVER_API_KEY = String.fromEnvironment ("PHOTO_RECEIVER_API_KEY");
+
+  static String? GetPhotoReceiverApiKey () {
+    if (_BUILD_PHOTO_RECEIVER_API_KEY.isNotEmpty) {
+      return _BUILD_PHOTO_RECEIVER_API_KEY;
+    }
+
+    final dynamic key = GlobalConfiguration ().getValue ("photo_receiver_api_key");
+    if ((key is String) && key.trim ().isNotEmpty) {
+      return key.trim ();
+    }
+
+    return null;
+  }
+
   static String? GetHost () {
     return GlobalConfiguration().getValue ("host");
   }
